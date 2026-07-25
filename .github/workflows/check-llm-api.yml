@@ -1,0 +1,60 @@
+name: 检查 AI 审查接口能不能用
+
+# 用途：验证 GitHub 的服务器能否连上 GLM / DeepSeek 的 API。
+# 这决定了"AI 自动审查代码"这个功能能不能建起来。
+# 填好 Secret 之后，去 Actions 页面手动点一次 Run 就能出结果。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 测试 智谱 GLM（国内端点）
+        continue-on-error: true
+        env:
+          KEY: ${{ secrets.GLM_API_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "⏭️  未配置 GLM_API_KEY，跳过"; exit 0; fi
+          code=$(curl -sS -o /tmp/glm_cn.json -w '%{http_code}' -m 30 \
+            https://open.bigmodel.cn/api/paas/v4/chat/completions \
+            -H "Authorization: Bearer $KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"glm-4-flash","messages":[{"role":"user","content":"回复两个字：可用"}],"max_tokens":16}')
+          echo "HTTP $code"; head -c 400 /tmp/glm_cn.json; echo
+          [ "$code" = "200" ] && echo "✅ GLM 国内端点可用" || echo "❌ GLM 国内端点不可用"
+
+      - name: 测试 智谱 GLM（国际端点）
+        continue-on-error: true
+        env:
+          KEY: ${{ secrets.GLM_API_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "⏭️  未配置 GLM_API_KEY，跳过"; exit 0; fi
+          code=$(curl -sS -o /tmp/glm_intl.json -w '%{http_code}' -m 30 \
+            https://api.z.ai/api/paas/v4/chat/completions \
+            -H "Authorization: Bearer $KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"glm-4-flash","messages":[{"role":"user","content":"回复两个字：可用"}],"max_tokens":16}')
+          echo "HTTP $code"; head -c 400 /tmp/glm_intl.json; echo
+          [ "$code" = "200" ] && echo "✅ GLM 国际端点可用" || echo "❌ GLM 国际端点不可用"
+
+      - name: 测试 DeepSeek（备选）
+        continue-on-error: true
+        env:
+          KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "⏭️  未配置 DEEPSEEK_API_KEY，跳过"; exit 0; fi
+          code=$(curl -sS -o /tmp/ds.json -w '%{http_code}' -m 30 \
+            https://api.deepseek.com/chat/completions \
+            -H "Authorization: Bearer $KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"deepseek-chat","messages":[{"role":"user","content":"回复两个字：可用"}],"max_tokens":16}')
+          echo "HTTP $code"; head -c 400 /tmp/ds.json; echo
+          [ "$code" = "200" ] && echo "✅ DeepSeek 可用" || echo "❌ DeepSeek 不可用"
+
+      - name: 怎么看结果
+        run: |
+          echo "展开上面每一步，看最后一行的 ✅ 或 ❌。"
+          echo "只要有一个 ✅，代码自动审查就能建起来。"
+          echo "全是 ❌ 的话，把 HTTP 状态码告诉技术顾问。"
