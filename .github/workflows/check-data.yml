@@ -1,0 +1,18 @@
+name: 检查学校数据
+
+# 每次提交自动跑。确保每条学校信息都有来源和核实日期。
+# 这是本项目最重要的一道安全网 —— 一个填错的截止日期，可能让学生错过一整年。
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  检查:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/check-data.mjs
